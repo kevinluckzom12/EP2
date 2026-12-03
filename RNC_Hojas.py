@@ -18,15 +18,15 @@ os.makedirs("Modelo", exist_ok=True)
 os.makedirs("Resultados", exist_ok=True)
 
 # ---------------- Hiperparámetros ----------------
-epocas = 100            # CAMBIO: antes 30. El modelo seguía mejorando al terminar (subajuste)
+epocas = 100            
 batch_size = 16
-altura, anchura = 256, 256   # CAMBIO v3: más resolución para distinguir enferma de roya (textura fina)
+altura, anchura = 256, 256   
 kernel1 = 32
 kernel2 = 64
-kernel3 = 128           # NUEVO: tercera capa convolucional
+kernel3 = 128           
 kernel_size = (3, 3)
-size_pooling = (2, 2)   # CAMBIO: antes (3,3). Pooling 3x3 destruía los detalles finos (manchas/pústulas)
-dropout1 = 0.25         # CAMBIO: antes 0.3 / 0.5. Con tan pocas imágenes, dropout fuerte frena el aprendizaje
+size_pooling = (2, 2)  
+dropout1 = 0.25         
 dropout2 = 0.4
 neuronas_ocultas = 128
 lr_inicial = 1e-3
@@ -37,7 +37,7 @@ set_random_seed(semilla)
 # ---------------- Datos ----------------
 entrenar = ImageDataGenerator(rescale=1 / 255, zoom_range=0.2, horizontal_flip=True,
                               vertical_flip=True, rotation_range=20,
-                              fill_mode="reflect")           # CAMBIO: rellena bordes sin cuadros negros/artefactos
+                              fill_mode="reflect")           
 validar = ImageDataGenerator(rescale=1 / 255)
 
 imagenes_entrenamiento = entrenar.flow_from_directory(datos_train, target_size=(altura, anchura), batch_size=batch_size,
@@ -79,7 +79,7 @@ RNC.add(Dropout(dropout2))
 RNC.add(Dense(clases, activation="softmax"))
 RNC.compile(loss="categorical_crossentropy", optimizer=Adam(learning_rate=lr_inicial), metrics=['acc', 'mse'])
 
-# NUEVO: callbacks
+#  callbacks
 callbacks = [
     # baja la tasa de aprendizaje cuando la validación se estanca
     ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=8, min_lr=1e-5, verbose=1),
@@ -139,7 +139,7 @@ for real, pred in zip(reales, predichas):
 print(nombre_clases)
 print(matriz)
 
-# NUEVO v3: lista de imágenes mal clasificadas, para revisarlas a ojo
+# lista de imágenes mal clasificadas, para revisarlas a ojo
 print("Mal clasificadas (archivo -> real / predicha):")
 for nombre_archivo, real, pred in zip(imagenes_validacion.filenames, reales, predichas):
     if real != pred:
