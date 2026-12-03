@@ -31,7 +31,7 @@ dropout2 = 0.5
 neuronas_ocultas = 255
 
 # NUEVO: semilla. Cambia SOLO este número entre corridas (1, 2, 3) para medir cuánto varía el resultado
-semilla = 3
+semilla = 1
 set_random_seed(semilla)
 
 # Las hojas son distintas a los rostros: se permiten giros verticales y rotaciones

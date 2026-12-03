@@ -2,8 +2,8 @@ from keras.src.legacy.preprocessing.image import ImageDataGenerator
 from keras.models import Sequential
 from keras.layers import Dense, Dropout, GlobalAveragePooling2D
 from keras.layers import Convolution2D, MaxPooling2D
-from keras.callbacks import EarlyStopping, ReduceLROnPlateau    # NUEVO
-from keras.optimizers import Adam                               # NUEVO
+from keras.callbacks import EarlyStopping, ReduceLROnPlateau    
+from keras.optimizers import Adam                               
 from keras.utils import set_random_seed
 import cv2
 import numpy as np
@@ -20,7 +20,7 @@ os.makedirs("Resultados", exist_ok=True)
 # ---------------- Hiperparámetros ----------------
 epocas = 100            # CAMBIO: antes 30. El modelo seguía mejorando al terminar (subajuste)
 batch_size = 16
-altura, anchura = 200, 200
+altura, anchura = 256, 256   # CAMBIO v3: más resolución para distinguir enferma de roya (textura fina)
 kernel1 = 32
 kernel2 = 64
 kernel3 = 128           # NUEVO: tercera capa convolucional
@@ -31,7 +31,7 @@ dropout2 = 0.4
 neuronas_ocultas = 128
 lr_inicial = 1e-3
 
-semilla = 3
+semilla = 2
 set_random_seed(semilla)
 
 # ---------------- Datos ----------------
@@ -64,10 +64,12 @@ RNC.add(Convolution2D(kernel1, kernel_size=kernel_size, padding="same", input_sh
 RNC.add(MaxPooling2D(pool_size=size_pooling))
 
 RNC.add(Convolution2D(kernel2, kernel_size=kernel_size, padding="same", activation="relu"))
+RNC.add(Convolution2D(kernel2, kernel_size=kernel_size, padding="same", activation="relu"))   # NUEVO v3
 RNC.add(MaxPooling2D(pool_size=size_pooling))
 RNC.add(Dropout(dropout1))
 
 RNC.add(Convolution2D(kernel3, kernel_size=kernel_size, padding="same", activation="relu"))
+RNC.add(Convolution2D(kernel3, kernel_size=kernel_size, padding="same", activation="relu"))   # NUEVO v3
 RNC.add(MaxPooling2D(pool_size=size_pooling))
 RNC.add(Dropout(dropout1))
 
@@ -80,7 +82,7 @@ RNC.compile(loss="categorical_crossentropy", optimizer=Adam(learning_rate=lr_ini
 # NUEVO: callbacks
 callbacks = [
     # baja la tasa de aprendizaje cuando la validación se estanca
-    ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=6, min_lr=1e-5, verbose=1),
+    ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=8, min_lr=1e-5, verbose=1),
     # (start_from_epoch=20: ignora las primeras épocas, donde val_loss engaña) se detiene solo y se queda con los mejores pesos (no los de la última época, que es ruidosa)
     EarlyStopping(monitor="val_loss", patience=25, restore_best_weights=True, start_from_epoch=20, verbose=1),
 ]
@@ -136,6 +138,12 @@ for real, pred in zip(reales, predichas):
     matriz[real, pred] += 1
 print(nombre_clases)
 print(matriz)
+
+# NUEVO v3: lista de imágenes mal clasificadas, para revisarlas a ojo
+print("Mal clasificadas (archivo -> real / predicha):")
+for nombre_archivo, real, pred in zip(imagenes_validacion.filenames, reales, predichas):
+    if real != pred:
+        print(f"  {nombre_archivo}: {nombre_clases[real]} -> {nombre_clases[pred]}")
 
 ultimas = 5
 with open("Resultados/experimentos.txt", "a", encoding="utf-8") as f:
