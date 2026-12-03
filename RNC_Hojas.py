@@ -2,6 +2,7 @@ from keras.src.legacy.preprocessing.image import ImageDataGenerator
 from keras.models import Sequential
 from keras.layers import Dense, Dropout, GlobalAveragePooling2D
 from keras.layers import Convolution2D, MaxPooling2D
+from keras.utils import set_random_seed          # NUEVO: para fijar la semilla aleatoria
 import cv2
 import numpy as np
 import os
@@ -10,6 +11,8 @@ import os
 datos_train = "CNN_Hojas/entrenar"
 datos_valid = "CNN_Hojas/validar"
 
+os.makedirs("CNN_Hojas/entrenar", exist_ok=True)
+os.makedirs("CNN_Hojas/validar", exist_ok=True)
 os.makedirs("Modelo", exist_ok=True)
 os.makedirs("Resultados", exist_ok=True)
 # Configurar algunos hiperparámetros para la RNC
@@ -27,11 +30,16 @@ dropout1 = 0.3
 dropout2 = 0.5
 neuronas_ocultas = 255
 
+# NUEVO: semilla. Cambia SOLO este número entre corridas (1, 2, 3) para medir cuánto varía el resultado
+semilla = 3
+set_random_seed(semilla)
+
 # Las hojas son distintas a los rostros: se permiten giros verticales y rotaciones
 entrenar = ImageDataGenerator(rescale=1 / 255, zoom_range=0.2, horizontal_flip=True, vertical_flip=True, rotation_range=20)
 validar = ImageDataGenerator(rescale=1 / 255)
 
-imagenes_entrenamiento = entrenar.flow_from_directory(datos_train, target_size=(altura, anchura),batch_size=batch_size, class_mode="categorical", shuffle=True)
+# NUEVO: seed=semilla en el generador de entrenamiento (orden y aumento de datos repetibles)
+imagenes_entrenamiento = entrenar.flow_from_directory(datos_train, target_size=(altura, anchura), batch_size=batch_size, class_mode="categorical", shuffle=True, seed=semilla)
 nombre_clases = sorted(imagenes_entrenamiento.class_indices, key=imagenes_entrenamiento.class_indices.get)
 # la cantidad de clases depende de cuántas enfermedades (y hoja sana) haya en las carpetas
 clases = len(nombre_clases)
@@ -74,6 +82,7 @@ RNC.save("Modelo/modeloRNC_hojas.h5")
 RNC.save_weights("Modelo/pesosRNC_hojas.weights.h5")
 
 
+
 # Gráfica de entrenamiento 
 def dibujar_panel(img, x0, titulo, series):
     todos = np.concatenate([np.array(v, dtype=float) for _, v, _ in series])
@@ -100,7 +109,8 @@ dibujar_panel(curvas, 0, "Evolucion del error",
 dibujar_panel(curvas, 520, "Evolucion de la exactitud",
               [("Entrenamiento", historico.history['acc'], (255, 0, 0)),
                ("Validacion", historico.history['val_acc'], (0, 0, 255))])
-cv2.imwrite("Resultados/hojas_curvas.png", curvas)
+# NUEVO: la semilla en el nombre evita que cada corrida sobrescriba la gráfica anterior
+cv2.imwrite(f"Resultados/hojas_curvas_s{semilla}.png", curvas)
 
 # Evaluación con Numpy
 imagenes_validacion.reset()
@@ -111,6 +121,24 @@ for indice, nombre in enumerate(nombre_clases):
     mascara = reales == indice
     print(f"{nombre}: {np.sum(predichas[mascara] == indice)} de {mascara.sum()} imágenes correctas")
 print(f"Exactitud global de validación: {np.mean(predichas == reales):.2%}")
+
+# NUEVO: matriz de confusión en texto (filas = clase real, columnas = clase predicha)
+n = len(nombre_clases)
+matriz = np.zeros((n, n), dtype=int)
+for real, pred in zip(reales, predichas):
+    matriz[real, pred] += 1
+print(nombre_clases)
+print(matriz)
+
+# NUEVO: registro de la corrida (promedio de las últimas 5 épocas, menos ruidoso que la última)
+ultimas = 5
+with open("Resultados/experimentos.txt", "a", encoding="utf-8") as f:
+    f.write(f"semilla={semilla} epocas={epocas} batch={batch_size} lado={altura} "
+            f"drop={dropout1}/{dropout2} pool={size_pooling} "
+            f"| loss={np.mean(historico.history['loss'][-ultimas:]):.4f} "
+            f"val_loss={np.mean(historico.history['val_loss'][-ultimas:]):.4f} "
+            f"val_acc={np.mean(historico.history['val_acc'][-ultimas:]):.4f} "
+            f"| final={np.mean(predichas == reales):.4f}\n")
 
 cv2.imshow("Curvas de entrenamiento", curvas)
 cv2.waitKey(0)
