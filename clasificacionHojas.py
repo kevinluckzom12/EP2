@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 import os
 
-imagen_clasificar = 'pruebas/hojaTest5.jpg'
+imagen_clasificar = 'pruebas/hojaTest1.jpg'
 # Si la probabilidad máxima es menor a este valor, la imagen se marca como "No reconocida"
 umbral = 0.70
 # Porcentaje mínimo de píxeles con colores de hoja (verde/amarillo/café) para aceptar la imagen
